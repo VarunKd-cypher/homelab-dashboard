@@ -1,0 +1,10 @@
+services:
+  dashboard:
+    build: .
+    container_name: homelab-dashboard
+    restart: unless-stopped
+    ports:
+      - "20211:20211"
+    volumes:
+      - ./config.json:/app/config.json:ro
+    # network_mode: host   # uncomment to reach LAN services by their LAN IPs

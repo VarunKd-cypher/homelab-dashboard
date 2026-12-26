@@ -1,0 +1,161 @@
+{
+  "demo": true,
+  "host_label": "Pi 5 (Cypher)",
+  "sections": [
+    {
+      "name": "Network & Domains",
+      "services": [
+        {
+          "desc": "Primary Gateway — 192.168.1.1",
+          "icon": "📶",
+          "name": "Main Router (OpenWrt)",
+          "type": "openwrt",
+          "url": "http://192.168.1.1"
+        },
+        {
+          "auth": "admin:CHANGE_ME",
+          "desc": "Live domains, clients & ad-block",
+          "icon": "🛡️",
+          "name": "AdGuard Home",
+          "type": "adguard",
+          "url": "http://192.168.1.1:3000"
+        },
+        {
+          "desc": "All LAN & Wi-Fi devices, vendors & alerts",
+          "icon": "🕸️",
+          "name": "NetAlertX",
+          "type": "link",
+          "url": "http://192.168.1.101:20211"
+        },
+        {
+          "desc": "Clean sites & apps visited per device",
+          "icon": "📊",
+          "name": "Website Activity",
+          "type": "link",
+          "url": "http://192.168.1.101:3000"
+        }
+      ]
+    },
+    {
+      "name": "Live Telemetry",
+      "services": [
+        {
+          "desc": "Traffic, CPU, RAM, conntrack & Wi-Fi graphs",
+          "icon": "📈",
+          "name": "OpenWrt Telemetry",
+          "type": "link",
+          "url": "http://192.168.1.101:3000/d/openwrt"
+        },
+        {
+          "auth": "admin:CHANGE_ME",
+          "desc": "Top domains, blocked domains, clients & DNS latency",
+          "icon": "🛡️",
+          "name": "AdGuard Domains",
+          "type": "adguard",
+          "url": "http://192.168.1.1:3000"
+        },
+        {
+          "desc": "CPU, RAM, disk, temperature & network",
+          "icon": "🍓",
+          "name": "Pi 5 Host",
+          "type": "link",
+          "url": "http://192.168.1.101:3000/d/pi5"
+        }
+      ]
+    },
+    {
+      "name": "Infrastructure & Tools",
+      "services": [
+        {
+          "desc": "Secondary OpenWrt — 192.168.1.2",
+          "icon": "📡",
+          "name": "Secondary AP / Node",
+          "type": "openwrt",
+          "url": "http://192.168.1.2"
+        },
+        {
+          "desc": "Metrics targets & scraper",
+          "icon": "🔥",
+          "name": "Prometheus",
+          "type": "prometheus",
+          "url": "http://192.168.1.101:9090"
+        },
+        {
+          "desc": "Service uptime & alerts",
+          "icon": "🟢",
+          "name": "Uptime Kuma",
+          "slug": "default",
+          "type": "uptime-kuma",
+          "url": "http://192.168.1.101:3001"
+        },
+        {
+          "desc": "Remote access mesh",
+          "icon": "🔗",
+          "name": "Tailscale Mesh",
+          "type": "link",
+          "url": "https://login.tailscale.com/admin/machines"
+        }
+      ]
+    }
+  ],
+  "title": "Cypher Homelab",
+  "topology": [
+    {
+      "name": "Internet",
+      "icon": "🌐",
+      "links": [
+        "Main Router (OpenWrt)"
+      ]
+    },
+    {
+      "name": "Main Router (OpenWrt)",
+      "icon": "📶",
+      "links": [
+        "AdGuard Home",
+        "Secondary AP / Node",
+        "Pi 5 Host"
+      ]
+    },
+    {
+      "name": "AdGuard Home",
+      "icon": "🛡️",
+      "links": []
+    },
+    {
+      "name": "Secondary AP / Node",
+      "icon": "📡",
+      "links": []
+    },
+    {
+      "name": "Pi 5 Host",
+      "icon": "🍓",
+      "links": [
+        "Prometheus",
+        "Uptime Kuma",
+        "NetAlertX",
+        "Tailscale Mesh"
+      ]
+    },
+    {
+      "name": "Prometheus",
+      "icon": "🔥",
+      "links": []
+    },
+    {
+      "name": "Uptime Kuma",
+      "icon": "🟢",
+      "links": []
+    },
+    {
+      "name": "NetAlertX",
+      "icon": "🕸️",
+      "links": []
+    },
+    {
+      "name": "Tailscale Mesh",
+      "icon": "🔗",
+      "links": []
+    }
+  ],
+  "discovery_subnet": "192.168.1.0/24"
+}

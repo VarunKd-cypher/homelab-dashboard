@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab Dashboard</title>
+<style>
+:root{--bg:#0b1226;--bg2:#101a38;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.09);
+--text:#eef2ff;--muted:#9fb0d8;--accent:#38bdf8;--up:#34d399;--warn:#fbbf24;--down:#f87171;
+--border:rgba(255,255,255,.10);--radius:16px}
+body.light{--bg:#eef2f9;--bg2:#e2eaf6;--card:rgba(255,255,255,.75);--card2:#fff;--text:#13203d;
+--muted:#5a6b8c;--border:rgba(19,32,61,.12)}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+color:var(--text);background:radial-gradient(1100px 600px at 80% -10%,#1d3a7a55,transparent),linear-gradient(160deg,var(--bg),var(--bg2));min-height:100vh}
+.wrap{max-width:1440px;margin:auto;padding:22px clamp(14px,3vw,36px) 40px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(24px,3.4vw,38px);margin:0;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.hostbar{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:9px 14px;min-width:118px}
+.stat b{font-size:17px}.stat span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.bar{height:5px;background:rgba(127,150,200,.25);border-radius:99px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .6s}
+.tools{display:flex;gap:8px;align-items:center}
+input[type=search]{background:var(--card);border:1px solid var(--border);color:var(--text);
+border-radius:10px;padding:9px 12px;min-width:190px;font-size:14px}
+button{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;
+padding:9px 12px;cursor:pointer;font-size:14px}button:hover{background:var(--card2)}
+#alerts{display:none;margin:16px 0;padding:13px 16px;border-radius:var(--radius);
+background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45)}
+#alerts.show{display:block}#alerts b{color:var(--warn)}
+h2{font-size:19px;margin:26px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+padding:16px;text-decoration:none;color:inherit;display:block;transition:.18s}
+a.card:hover{background:var(--card2);transform:translateY(-2px)}
+.card .top{display:flex;gap:12px;align-items:flex-start}
+.icon{font-size:26px;line-height:1}.name{font-weight:650;font-size:16px}
+.desc{color:var(--muted);font-size:13px;margin-top:2px}
+.dot{margin-left:auto;width:11px;height:11px;border-radius:50%;flex:none;margin-top:5px;
+background:#94a3b8;box-shadow:0 0 10px currentColor}
+.dot.up{background:var(--up);color:var(--up)}.dot.warn{background:var(--warn);color:var(--warn)}
+.dot.down{background:var(--down);color:var(--down)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px;margin-top:14px}
+.metric{background:rgba(127,150,200,.13);border-radius:10px;padding:8px 6px;text-align:center}
+.metric b{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric span{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.note{color:var(--warn);font-size:13px;margin-top:10px}
+.spark{width:100%;height:54px;display:block}
+footer{color:var(--muted);font-size:12px;margin-top:34px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}input[type=search]{min-width:130px}}
+</style></head><body><div class="wrap">
+<header><div><h1 id="title">Homelab</h1><div class="sub" id="subtitle"></div></div>
+<div class="tools"><input type="search" id="q" placeholder="Search services…  ( / )">
+<button id="theme" title="Toggle theme">◐</button><button id="refresh">↻ Refresh</button></div></header>
+<div class="hostbar" id="hostbar"></div>
+<div class="card" style="margin-top:14px"><div class="name">Live telemetry</div>
+<div class="desc">CPU % · RAM % · network Mbps (last samples)</div>
+<canvas class="spark" id="spark" width="1200" height="108"></canvas></div>
+<div id="alerts"></div>
+<div class="tools" style="margin:18px 0 4px">
+<button data-view="overview">Overview</button><button data-view="map">🗺 Network map</button>
+<button data-view="deps">What breaks if…?</button><button id="discover">🔎 Discover devices</button></div>
+<div id="extra"></div><main id="main"></main>
+<footer><span id="updated"></span><span>Open-source homelab dashboard · one container · no pip installs</span></footer>
+</div><script>
+const $=s=>document.querySelector(s);let DATA=null;
+if(localStorage.theme==='light')document.body.classList.add('light');
+$('#theme').onclick=()=>{document.body.classList.toggle('light');
+ localStorage.theme=document.body.classList.contains('light')?'light':'dark'};
+$('#refresh').onclick=()=>load();
+addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#q').focus()}});
+$('#q').oninput=()=>render();let VIEW='overview';
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{VIEW=b.dataset.view;render()});
+$('#discover').onclick=async()=>{$('#extra').innerHTML='<div class="card">Scanning subnet…</div>';
+ const d=await(await fetch('/api/discover')).json();
+ $('#extra').innerHTML='<h2>Discovered on '+esc(d.subnet)+'</h2><div class="grid">'+
+  d.found.map(f=>`<div class="card"><div class="name">${esc(f.ip)}</div>
+  <div class="desc">Open ports: ${f.ports.join(', ')}</div></div>`).join('')+'</div>'};
+function topoHTML(){const t=DATA.topology||[];if(!t.length)return '';
+ const status={};DATA.sections.forEach(s=>s.services.forEach(v=>status[v.name]=v.status));
+ const pos={};t.forEach((n,i)=>{const a=i/t.length*Math.PI*2;
+  pos[n.name]=[50+42*Math.cos(a),50+40*Math.sin(a)]});
+ let lines='',nodes='';
+ t.forEach(n=>(n.links||[]).forEach(l=>{if(pos[l])lines+=
+  `<line x1="${pos[n.name][0]}%" y1="${pos[n.name][1]}%" x2="${pos[l][0]}%" y2="${pos[l][1]}%"
+   stroke="rgba(120,160,255,.45)" stroke-width="2"/>`}));
+ t.forEach(n=>{nodes+=`<div style="position:absolute;left:${pos[n.name][0]}%;top:${pos[n.name][1]}%;
+  transform:translate(-50%,-50%);text-align:center;background:var(--card2);border:1px solid var(--border);
+  border-radius:12px;padding:8px 12px;font-size:13px"><div style="font-size:20px">${esc(n.icon||'🧩')}</div>
+  ${esc(n.name)} <span class="dot ${esc(status[n.name]||'')}" style="display:inline-block;margin:0"></span></div>`});
+ return `<h2>Network map</h2><div class="card" style="position:relative;height:520px">
+  <svg width="100%" height="100%" style="position:absolute;inset:0">${lines}</svg>${nodes}</div>`}
+function depsHTML(){const t=DATA.topology||[];const kids={};
+ t.forEach(n=>kids[n.name]=n.links||[]);
+ const all=(n,seen=new Set())=>{(kids[n]||[]).forEach(k=>{if(!seen.has(k)){seen.add(k);all(k,seen)}});return [...seen]};
+ return '<h2>What breaks if this goes down?</h2><div class="grid">'+t.map(n=>{
+  const d=all(n.name);return `<div class="card"><div class="name">${esc(n.icon||'')} ${esc(n.name)}</div>
+  <div class="desc">${d.length?'Takes down: '+d.map(esc).join(', '):'Nothing depends on it'}</div></div>`}).join('')+'</div>'}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function stat(label,value,pct){return `<div class="stat"><b>${esc(value)}</b><span>${label}</span>${
+ pct!=null?`<div class="bar"><i style="width:${Math.min(100,pct)}%"></i></div>`:''}</div>`}
+function drawSpark(h){const c=$('#spark'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+ const series=[['cpu','#38bdf8'],['ram','#a78bfa'],['rx','#34d399'],['tx','#fbbf24']];
+ for(const[key,color]of series){const vals=h.map(p=>p[key]).filter(v=>v!=null);if(vals.length<2)continue;
+  const max=Math.max(...vals,10);x.beginPath();x.strokeStyle=color;x.lineWidth=2.5;
+  h.forEach((p,i)=>{if(p[key]==null)return;const px=i/(h.length-1)*c.width,
+   py=c.height-6-(p[key]/max)*(c.height-14);i===0||h[i-1][key]==null?x.moveTo(px,py):x.lineTo(px,py)});x.stroke()}}
+function render(){if(!DATA)return;const q=$('#q').value.toLowerCase();
+ document.title=DATA.title;$('#title').textContent=DATA.title;
+ $('#subtitle').textContent=(DATA.host_label?DATA.host_label+' · ':'')+
+  new Date(DATA.time*1000).toLocaleString();
+ const h=DATA.host;
+ $('#hostbar').innerHTML=[
+  stat('CPU',h.cpu_pct!=null?h.cpu_pct+'%':'—',h.cpu_pct),
+  stat('RAM free',h.ram_free_gb!=null?h.ram_free_gb+' GB':'—',h.ram_pct),
+  stat('Disk free',h.disk_free_gb!=null?h.disk_free_gb+' GB':'—',h.disk_pct),
+  stat('Temp',h.temp_c!=null?h.temp_c+'°C':'—',h.temp_c),
+  stat('Uptime',h.uptime_h!=null?h.uptime_h+' h':'—'),
+  stat('Net ↓ / ↑',(h.net_rx_mbps??'—')+' / '+(h.net_tx_mbps??'—')+' Mbps'),
+ ].join('');
+ drawSpark(DATA.history||[]);
+ const al=$('#alerts');
+ if(DATA.alerts.length){al.className='show';
+  al.innerHTML='<b>⚠ Needs attention</b><br>'+DATA.alerts.map(a=>
+   esc(a.service)+' — '+esc(a.note)).join('<br>')}else{al.className='';al.innerHTML=''}
+ $('#main').innerHTML=DATA.sections.map(sec=>{
+  const svcs=sec.services.filter(s=>!q||(s.name+' '+(s.desc||'')).toLowerCase().includes(q));
+  if(!svcs.length)return '';
+  return `<h2>${esc(sec.name)}</h2><div class="grid">`+svcs.map(s=>`
+   <a class="card" href="${esc(s.url||'#')}" target="_blank" rel="noopener">
+    <div class="top"><div class="icon">${esc(s.icon||'🧩')}</div>
+     <div><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.desc||'')}</div></div>
+     <div class="dot ${esc(s.status)}" title="${esc(s.status)}"></div></div>
+    ${s.metrics&&s.metrics.length?`<div class="metrics">${s.metrics.map(m=>
+     `<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join('')}</div>`:''}
+    ${s.note?`<div class="note">${esc(s.note)}</div>`:''}</a>`).join('')+'</div>'}).join('');
+ if(VIEW==='map')$('#extra').innerHTML=topoHTML();
+ else if(VIEW==='deps')$('#extra').innerHTML=depsHTML();
+ $('#main').style.display=VIEW==='overview'?'':'none';
+ $('#updated').textContent='Updated '+new Date().toLocaleTimeString()+' · auto-refresh 15s';}
+async function load(){try{DATA=await(await fetch('/api/state')).json();render()}
+ catch(e){$('#updated').textContent='Backend unreachable — retrying…'}}
+load();setInterval(load,15000);
+</script></body></html>
